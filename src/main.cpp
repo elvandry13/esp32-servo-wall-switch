@@ -40,34 +40,12 @@ const int BOT_INTERVAL = 1000;
 // =========================
 // FUNGSI SERVO
 // =========================
-
-// Gerakan smooth (untuk operasi ON/OFF)
-void moveServo(int targetAngle) {
-  servo.attach(SERVO_PIN);
-  delay(30);
-
-  int currentAngle = servo.read();
-  if (currentAngle < 0 || currentAngle > 180) currentAngle = targetAngle;
-
-  int step = currentAngle < targetAngle ? 1 : -1;
-
-  for (int a = currentAngle; a != targetAngle; a += step) {
-    servo.write(a);
-    delay(8);
-  }
-
-  servo.write(targetAngle);
-  delay(150);
-  // servo.detach();
-}
-
-// Gerakan instan (untuk real-time calibration)
-void moveServoInstant(int angle) {
+void moveServo(int angle) {
   servo.attach(SERVO_PIN);
   delay(20);
   servo.write(angle);
-  delay(120);
-  // servo.detach();
+  delay(150);
+  servo.detach();
 }
 
 // =========================
@@ -76,16 +54,16 @@ void moveServoInstant(int angle) {
 void savePreferences() {
   prefs.putInt("angleOn", angleOn);
   prefs.putInt("angleOff", angleOff);
-  prefs.putString("ssid", WIFI_SSID);
-  prefs.putString("pass", WIFI_PASS);
+  prefs.putString("ssid", wifi_ssid);
+  prefs.putString("pass", wifi_pass);
   prefs.putString("state", lastState);
 }
 
 void loadPreferences() {
   angleOn     = prefs.getInt("angleOn", angleOn);
   angleOff    = prefs.getInt("angleOff", angleOff);
-  wifi_ssid   = prefs.getString("ssid", wifi_ssid);
-  wifi_pass   = prefs.getString("pass", wifi_pass);
+  wifi_ssid   = prefs.getString("ssid", WIFI_SSID);
+  wifi_pass   = prefs.getString("pass", WIFI_PASS);
   lastState   = prefs.getString("state", "OFF");
 }
 
@@ -107,19 +85,19 @@ void parseSerialCommand(String cmd) {
   }
 
   else if (cmd.startsWith("SET_WIFI")) {
-    wifi_ssid = cmd.substring(8);
+    wifi_ssid = cmd.substring(9);
     Serial.println("OK: WiFi SSID updated.");
   }
 
   else if (cmd.startsWith("SET_PASS")) {
-    wifi_pass = cmd.substring(8);
+    wifi_pass = cmd.substring(9);
     Serial.println("OK: WiFi password updated.");
   }
 
   // ======== REAL-TIME CALIBRATION ========
   else if (cmd.startsWith("TEST")) {
     int testA = constrain(cmd.substring(4).toInt(), 0, 180);
-    moveServoInstant(testA);
+    moveServo(testA);
     Serial.println("TEST: servo moved to " + String(testA));
   }
 
@@ -137,6 +115,7 @@ void parseSerialCommand(String cmd) {
     Serial.println("angleOn  = " + String(angleOn));
     Serial.println("angleOff = " + String(angleOff));
     Serial.println("WiFi SSID: " + wifi_ssid);
+    Serial.println("WiFi PASS: " + wifi_pass);
     Serial.println("Last State: " + lastState);
     Serial.println("==========================");
   }
@@ -201,18 +180,25 @@ void setup() {
   // WiFi
   if (wifi_ssid.length() > 0) {
     WiFi.begin(wifi_ssid.c_str(), wifi_pass.c_str());
-    Serial.print("Connecting WiFi");
+    Serial.print("Connecting WiFi to " + wifi_ssid);
     int retry = 0;
     
-    while (WiFi.status() != WL_CONNECTED) {
+    while (1) {
       Serial.print(".");
       delay(500);
       retry++;
 
-      if (retry == 20) ESP.restart();
+      if (WiFi.status() == WL_CONNECTED) {
+        Serial.println("WiFi Connected");
+        break;
+      }
+
+      if (retry == 20) {
+        Serial.println("WiFi failed. Enter config mode via Serial.");
+        break;
+      }
     }
     Serial.println();
-    Serial.println("WiFi Connected");
   }
   client.setInsecure();
 
